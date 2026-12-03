@@ -9,6 +9,7 @@ use super::{AppEntry, DESKTOP_EXTENSION, DesktopId, entry::Environment};
 use crate::util::{locale, xdg};
 
 const MAX_DEPTH: usize = 4;
+const APP_BUNDLE_EXTENSION: &str = "app";
 
 pub fn default_dirs() -> Vec<PathBuf> {
     xdg::application_dirs()
@@ -43,6 +44,16 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<AppEntry> {
     entries
 }
 
+/// A desktop file directly inside a `<Name>.app` bundle keeps its own file name as its id, so
+/// the bundle shadows the same app in the XDG folders instead of listing it twice.
+fn bundle_desktop_id(path: &Path) -> Option<DesktopId> {
+    let bundle = path.parent()?;
+    if bundle.extension()? != APP_BUNDLE_EXTENSION {
+        return None;
+    }
+    DesktopId::from_relative(Path::new(path.file_name()?))
+}
+
 fn collect(root: &Path, dir: &Path, depth: usize, files: &mut Vec<(DesktopId, PathBuf)>) {
     let Ok(listing) = fs::read_dir(dir) else {
         return;
@@ -55,10 +66,11 @@ fn collect(root: &Path, dir: &Path, depth: usize, files: &mut Vec<(DesktopId, Pa
         } else if path
             .extension()
             .is_some_and(|extension| extension == DESKTOP_EXTENSION)
-            && let Some(id) = path
-                .strip_prefix(root)
-                .ok()
-                .and_then(DesktopId::from_relative)
+            && let Some(id) = bundle_desktop_id(&path).or_else(|| {
+                path.strip_prefix(root)
+                    .ok()
+                    .and_then(DesktopId::from_relative)
+            })
         {
             files.push((id, path));
         }

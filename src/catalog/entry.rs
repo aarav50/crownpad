@@ -39,6 +39,9 @@ impl AppEntry {
         let shown = section.attr("Type") == Some(APPLICATION)
             && !flag(&section, "NoDisplay")
             && !flag(&section, "Hidden")
+            // A terminal program (vim, htop) is a command, not an app, so the app grid leaves
+            // it out, as /Applications does.
+            && !flag(&section, "Terminal")
             && shown_in(&section, environment.desktops);
         if !shown {
             return None;
@@ -131,6 +134,8 @@ mod tests {
     fn hidden_and_foreign_entries_are_skipped() {
         let hidden = format!("{APP}NoDisplay=true\n");
         assert!(parse(&hidden, None, &[]).is_none());
+        let terminal = format!("{APP}Terminal=true\n");
+        assert!(parse(&terminal, None, &[]).is_none());
         let kde_only = format!("{APP}OnlyShowIn=KDE;\n");
         assert!(parse(&kde_only, None, &["CrownOS".to_owned()]).is_none());
         assert!(parse(&kde_only, None, &["KDE".to_owned()]).is_some());

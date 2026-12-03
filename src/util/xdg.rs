@@ -7,17 +7,22 @@ use std::{
 const APPLICATIONS: &str = "applications";
 const LOCAL_DATA: &str = ".local/share";
 const SYSTEM_DATA: &str = "/usr/local/share:/usr/share";
+/// The macOS-style folder of GUI apps, one `<Name>.app` bundle each. It comes first, so its
+/// bundles shadow the same desktop ids in the XDG folders.
+pub const APPLICATIONS_FOLDER: &str = "/Applications";
 
-/// Where applications are installed, the user's own first so they shadow the system's.
+/// Where applications are installed: `/Applications`, then the user's own, then the system's.
 pub fn application_dirs() -> Vec<PathBuf> {
-    data_dirs(
+    let xdg_dirs = data_dirs(
         env::var_os("XDG_DATA_HOME"),
         env::var_os("HOME"),
         env::var_os("XDG_DATA_DIRS"),
     )
     .into_iter()
-    .map(|dir| dir.join(APPLICATIONS))
-    .collect()
+    .map(|dir| dir.join(APPLICATIONS));
+    std::iter::once(PathBuf::from(APPLICATIONS_FOLDER))
+        .chain(xdg_dirs)
+        .collect()
 }
 
 /// `$XDG_DATA_HOME` then `$XDG_DATA_DIRS`, each falling back to its default when unset or empty;
